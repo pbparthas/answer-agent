@@ -1,0 +1,45 @@
+name: debug (run, no submit)
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Run only the first N questions (0 = all)"
+        default: "3"
+      tasks:
+        description: "Or: comma-separated task ids (overrides limit)"
+        default: ""
+
+concurrency:
+  group: gaia-run
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - name: Offline tests
+        run: python -m pytest -q tests
+      - name: Run agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_USERNAME: ${{ vars.HF_USERNAME }}
+          LIMIT: ${{ inputs.limit }}
+          TASKS: ${{ inputs.tasks }}
+        run: |
+          if [ -n "$TASKS" ]; then python run.py --tasks "$TASKS"
+          else python run.py --limit "$LIMIT"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-log-${{ github.run_number }}
+          path: runs/
+          retention-days: 30

@@ -1,0 +1,13 @@
+smolagents[litellm]==1.26.0
+google-genai==3.9.0
+requests
+pandas
+openpyxl
+pypdf
+python-docx
+python-pptx
+youtube-transcript-api
+ddgs
+markdownify
+wikipedia-api
+python-chess

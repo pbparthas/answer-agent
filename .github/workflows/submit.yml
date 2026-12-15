@@ -1,0 +1,39 @@
+name: submit (full run + score)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type SUBMIT to run all questions and submit for scoring"
+        required: true
+
+concurrency:
+  group: gaia-run
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: inputs.confirm == 'SUBMIT'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - name: Offline tests
+        run: python -m pytest -q tests
+      - name: Run agent and submit
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_USERNAME: ${{ vars.HF_USERNAME }}
+        run: python run.py --submit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: submit-log-${{ github.run_number }}
+          path: runs/
+          retention-days: 90

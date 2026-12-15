@@ -1,0 +1,81 @@
+"""Builds the agent team: a Sonnet manager (CodeAgent) with a Haiku web researcher as a managed agent."""
+
+from smolagents import CodeAgent, LiteLLMModel, ToolCallingAgent, VisitWebpageTool, WebSearchTool, WikipediaSearchTool
+
+from agent import config
+from agent.answer import answer_is_well_formed, clean_answer
+from agent.prompts import MANAGER_INSTRUCTIONS, RESEARCHER_DESCRIPTION, RESEARCHER_INSTRUCTIONS
+from agent.tools.files import excel_cell_details, inspect_file
+from agent.tools.media import analyze_video, describe_image, google_search, transcribe_audio, youtube_transcript
+
+AUTHORIZED_IMPORTS = [
+    "pandas", "numpy", "openpyxl", "json", "csv", "io", "os", "pathlib", "zipfile",
+    "fractions", "decimal", "calendar", "string", "bs4", "requests", "chess",
+]
+
+# Prompt caching: the agent resends its whole history every step, so cache the system prompt and the
+# latest message. LiteLLM turns these into Anthropic cache_control breakpoints.
+_CACHE_POINTS = [{"location": "message", "role": "system"}, {"location": "message", "index": -1}]
+
+
+def _model(model_id: str) -> LiteLLMModel:
+    kwargs = {"temperature": 0}
+    if model_id.startswith("anthropic/"):
+        kwargs["cache_control_injection_points"] = _CACHE_POINTS
+        kwargs["api_key"] = config.ANTHROPIC_API_KEY or None
+    return LiteLLMModel(model_id=model_id, **kwargs)
+
+
+def build_agent() -> CodeAgent:
+    researcher = ToolCallingAgent(
+        tools=[WebSearchTool(max_results=8), google_search, VisitWebpageTool(), WikipediaSearchTool()],
+        model=_model(config.RESEARCHER_MODEL),
+        max_steps=config.RESEARCHER_MAX_STEPS,
+        name="web_researcher",
+        description=RESEARCHER_DESCRIPTION,
+        instructions=RESEARCHER_INSTRUCTIONS,
+        provide_run_summary=False,
+    )
+    return CodeAgent(
+        tools=[
+            inspect_file, excel_cell_details,
+            describe_image, transcribe_audio, youtube_transcript, analyze_video,
+            google_search, WikipediaSearchTool(), VisitWebpageTool(),
+        ],
+        model=_model(config.MANAGER_MODEL),
+        managed_agents=[researcher],
+        instructions=MANAGER_INSTRUCTIONS,
+        max_steps=config.MANAGER_MAX_STEPS,
+        planning_interval=config.PLANNING_INTERVAL,
+        additional_authorized_imports=AUTHORIZED_IMPORTS,
+        final_answer_checks=[answer_is_well_formed],
+        return_full_result=True,
+        verbosity_level=1,
+    )
+
+
+def build_task(question: str, file_path: str | None) -> str:
+    task = question.strip()
+    if file_path:
+        task += (
+            f"\n\nAttached file (local path): {file_path}\n"
+            "Inspect it with the right tool before answering."
+        )
+    return task
+
+
+def solve(question: str, file_path: str | None = None) -> dict:
+    """Run a fresh agent on one question. Returns the cleaned answer plus data for the run log."""
+    agent = build_agent()  # fresh agent per question: no memory carried between questions
+    result = agent.run(build_task(question, file_path))
+    usage = result.token_usage
+    return {
+        "raw_answer": None if result.output is None else str(result.output),
+        "answer": clean_answer(result.output),
+        "state": result.state,
+        "steps": len(result.steps),
+        "input_tokens": getattr(usage, "input_tokens", None),
+        "output_tokens": getattr(usage, "output_tokens", None),
+        "seconds": round(result.timing.duration or 0, 1),
+        "trace": result.steps,
+    }
