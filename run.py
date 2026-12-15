@@ -16,6 +16,8 @@ import traceback
 
 import requests
 
+sys.setrecursionlimit(20000)  # smolagents' trace serialiser recursed past the default once
+
 from agent import config
 
 FILES_DIR = "task_files"
@@ -48,7 +50,34 @@ def download_file(task: dict) -> str | None:
             fh.write(resp.content)
         return path
     except Exception as exc:
-        print(f"  file download failed for {task['task_id']}: {exc}", flush=True)
+        print(f"  course API has no file for {task['task_id']} ({exc}); trying the GAIA dataset", flush=True)
+    return download_from_gaia(name, path)
+
+
+def download_from_gaia(file_name: str, path: str) -> str | None:
+    """Fallback for a known course-API bug (/files returns 404 for every attachment).
+
+    Fetches ONLY the attachment itself, by its exact file name, from the official gated GAIA dataset
+    (validation split). It never reads the dataset's metadata, which holds the answers.
+    Needs HF_TOKEN from an account that has accepted the GAIA dataset terms.
+    """
+    token = os.getenv("HF_TOKEN", "").strip()
+    if not token:
+        print("  HF_TOKEN not set; cannot fetch the attachment", flush=True)
+        return None
+    try:
+        import shutil
+
+        from huggingface_hub import hf_hub_download
+
+        cached = hf_hub_download(
+            repo_id="gaia-benchmark/GAIA", repo_type="dataset",
+            filename=f"2023/validation/{os.path.basename(file_name)}", token=token,
+        )
+        shutil.copy(cached, path)
+        return path
+    except Exception as exc:
+        print(f"  GAIA attachment download failed: {type(exc).__name__}: {exc}", flush=True)
         return None
 
 
@@ -105,10 +134,12 @@ def main() -> None:
     for i, task in enumerate(questions, 1):
         print(f"\n=== [{i}/{len(questions)}] {task['task_id']} ===", flush=True)
         file_path = download_file(task)
+        if task.get("file_name") and not file_path:
+            print("  !! attachment missing; the agent will be told so", flush=True)
         record = {"task_id": task["task_id"], "level": task.get("Level"), "question": task["question"],
                   "file": file_path}
         try:
-            record.update(solve(task["question"], file_path))
+            record.update(solve(task["question"], file_path, missing_file=bool(task.get("file_name")) and not file_path))
         except Exception as exc:
             record.update({"answer": "", "state": "error", "error": f"{type(exc).__name__}: {exc}",
                            "traceback": traceback.format_exc()[-3000:]})

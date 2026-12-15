@@ -11,6 +11,12 @@ How to work:
 - If a tool fails, read the error and try another route. Do not invent data.
 - Before answering, re-check the answer against every constraint in the question.
 
+Integrity rules (never break these):
+- Work the answer out from the question, the attached file and your tools. Never answer from memory of a
+  benchmark, a dataset or "the expected answer" to this task, and never look one up.
+- Never call the course scoring API or download the GAIA dataset; attached files are already given to you.
+- If something you need is unavailable, give your best answer from what you could verify.
+
 Answer format (the answer is graded by exact match):
 - Call final_answer with ONLY the answer: no explanation, no "FINAL ANSWER", no sentence.
 - A number: digits only, no thousands separators, no units or currency symbols unless the question asks for them.

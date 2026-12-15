@@ -62,8 +62,10 @@ def build_agent() -> CodeAgent:
     )
 
 
-def build_task(question: str, file_path: str | None) -> str:
+def build_task(question: str, file_path: str | None, missing_file: bool = False) -> str:
     task = question.strip()
+    if missing_file:
+        task += "\n\nNote: the attachment this question mentions could not be downloaded. Do not search for it."
     if file_path:
         task += (
             f"\n\nAttached file (local path): {file_path}\n"
@@ -72,10 +74,10 @@ def build_task(question: str, file_path: str | None) -> str:
     return task
 
 
-def solve(question: str, file_path: str | None = None) -> dict:
+def solve(question: str, file_path: str | None = None, missing_file: bool = False) -> dict:
     """Run a fresh agent on one question. Returns the cleaned answer plus data for the run log."""
     agent = build_agent()  # fresh agent per question: no memory carried between questions
-    result = agent.run(build_task(question, file_path))
+    result = agent.run(build_task(question, file_path, missing_file))
     usage = result.token_usage
     return {
         "raw_answer": None if result.output is None else str(result.output),
