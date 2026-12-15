@@ -19,10 +19,13 @@ _CACHE_POINTS = [{"location": "message", "role": "system"}, {"location": "messag
 
 
 def _model(model_id: str) -> LiteLLMModel:
-    kwargs = {"temperature": 0}
+    kwargs = {}
     if model_id.startswith("anthropic/"):
+        # Current Claude models accept only the default temperature (1), so none is set here.
         kwargs["cache_control_injection_points"] = _CACHE_POINTS
         kwargs["api_key"] = config.ANTHROPIC_API_KEY or None
+    else:
+        kwargs["temperature"] = 0
     return LiteLLMModel(model_id=model_id, **kwargs)
 
 
