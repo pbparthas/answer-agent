@@ -112,6 +112,7 @@ def main() -> None:
         except Exception as exc:
             record.update({"answer": "", "state": "error", "error": f"{type(exc).__name__}: {exc}",
                            "traceback": traceback.format_exc()[-3000:]})
+            print(f"  !! {record['error']}\n{record['traceback']}", flush=True)
         print(f"  -> answer: {record.get('answer')!r} ({record.get('state')}, {record.get('steps')} steps)", flush=True)
         log["results"].append(record)
         answers.append({"task_id": task["task_id"], "submitted_answer": record.get("answer", "")})
