@@ -46,8 +46,10 @@ def gemini_generate(contents, use_search: bool = False) -> str:
             except Exception as exc:
                 last_error = f"{model}: {type(exc).__name__}: {exc}"
                 msg = str(exc).lower()
-                if "429" in msg or "resource_exhausted" in msg or "rate" in msg or "503" in msg or "overloaded" in msg:
-                    time.sleep(10 * (attempt + 1))
+                if "perday" in msg.replace(" ", "") or "per day" in msg:
+                    break  # daily free quota used up for this model: move on
+                if "429" in msg or "resource_exhausted" in msg or "503" in msg or "overloaded" in msg:
+                    time.sleep(8 * (attempt + 1))
                     continue
                 break  # model not available or bad request: try the next model
     return f"Error: Gemini call failed ({last_error})"

@@ -5,7 +5,7 @@ MANAGER_INSTRUCTIONS = """You are a careful research assistant answering benchma
 How to work:
 - Read the question twice. Note exactly what is asked (which unit, which order, which format, how many decimals).
 - If a file is attached, its local path is given. Inspect it with the file tools before anything else.
-- For facts you are not certain of, verify with tools: delegate web research to `web_researcher`, or use `google_search` / `wikipedia_search` yourself. Prefer primary sources (official pages, Wikipedia revision of the right date, original papers).
+- For facts you are not certain of, verify with tools: delegate web research to `web_researcher`, or use `web_search` / `wikipedia_search` / `visit_webpage` yourself. Prefer primary sources (official pages, Wikipedia revision of the right date, original papers).
 - Use Python for counting, arithmetic, dates, sorting and parsing. Never do arithmetic in your head.
 - Images, audio and video need the media tools; never guess their content.
 - If a tool fails, read the error and try another route. Do not invent data.

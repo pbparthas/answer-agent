@@ -1,12 +1,13 @@
 """Builds the agent team: a Sonnet manager (CodeAgent) with a Haiku web researcher as a managed agent."""
 
-from smolagents import CodeAgent, LiteLLMModel, ToolCallingAgent, VisitWebpageTool, WebSearchTool, WikipediaSearchTool
+from smolagents import CodeAgent, LiteLLMModel, ToolCallingAgent, WikipediaSearchTool
 
 from agent import config
 from agent.answer import answer_is_well_formed, clean_answer
 from agent.prompts import MANAGER_INSTRUCTIONS, RESEARCHER_DESCRIPTION, RESEARCHER_INSTRUCTIONS
 from agent.tools.files import excel_cell_details, inspect_file
-from agent.tools.media import analyze_video, describe_image, google_search, transcribe_audio, youtube_transcript
+from agent.tools.media import analyze_video, describe_image, transcribe_audio, youtube_transcript
+from agent.tools.search import USER_AGENT, visit_webpage, web_search
 
 AUTHORIZED_IMPORTS = [
     "pandas", "numpy", "openpyxl", "json", "csv", "io", "os", "pathlib", "zipfile",
@@ -29,9 +30,13 @@ def _model(model_id: str) -> LiteLLMModel:
     return LiteLLMModel(model_id=model_id, **kwargs)
 
 
+def _wikipedia() -> WikipediaSearchTool:
+    return WikipediaSearchTool(user_agent=USER_AGENT)
+
+
 def build_agent() -> CodeAgent:
     researcher = ToolCallingAgent(
-        tools=[WebSearchTool(max_results=8), google_search, VisitWebpageTool(), WikipediaSearchTool()],
+        tools=[web_search, visit_webpage, _wikipedia()],
         model=_model(config.RESEARCHER_MODEL),
         max_steps=config.RESEARCHER_MAX_STEPS,
         name="web_researcher",
@@ -43,7 +48,7 @@ def build_agent() -> CodeAgent:
         tools=[
             inspect_file, excel_cell_details,
             describe_image, transcribe_audio, youtube_transcript, analyze_video,
-            google_search, WikipediaSearchTool(), VisitWebpageTool(),
+            web_search, visit_webpage, _wikipedia(),
         ],
         model=_model(config.MANAGER_MODEL),
         managed_agents=[researcher],
