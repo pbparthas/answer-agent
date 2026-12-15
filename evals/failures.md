@@ -19,3 +19,9 @@ One row per failed question per run. Categories: missing tool, wrong tool use, r
 | files-1 | image Q | image | tool use / format | 6 code-parsing errors across runs: Sonnet sometimes writes tool-call markup (`<invoke><parameter name="code">`) instead of `<code>` tags, wasting steps | Lenient parser extracts the code from that markup | Next run |
 | files-1 | image Q | image | infrastructure | Gemini free-tier rate limits made two image steps take ~4 min each | Accepted (free tier); no change | n/a |
 | submit-1 (20 Qs) | 19 of 20 | all | infrastructure | Anthropic API returned "You have reached your specified API usage limits" from question 2 on; empty answers were still submitted → score 5% (1/20) | run.py now stops on a spend-limit error and refuses to submit if any question errored | Raise the limit, then resubmit |
+
+## Score history
+| Run | Date | Score | Notes |
+|---|---|---|---|
+| submit-1 | 2026-12-15 | 5% (1/20) | Anthropic spend limit hit after Q1; empty answers submitted (guard added) |
+| submit-2 | 2026-12-15 | **95% (19/20)** | All 20 answered, no errors; manager ~1.04M input / 67k output tokens |
