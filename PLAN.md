@@ -13,7 +13,8 @@ All three are called through LiteLLM (smolagents `LiteLLMModel`), so moving a ro
 
 ## Architecture (smolagents)
 ```
-app.py            Gradio page: HF login → Run & Submit all; single-question debug run; results table; run log download
+run.py            fetch questions → run agent → save run log → (optional) submit
+.github/workflows/ debug.yml (no submit) and submit.yml
 agent/
   config.py       model ids, step limits, cost guards (from env)
   manager.py      CodeAgent (Sonnet) + managed web_researcher (Haiku) + tools
@@ -30,16 +31,23 @@ evals/
   failures.md     failure log: question type → failure category → fix → result
 ```
 
+## Where it runs (no HF Space)
+HF now charges for Gradio/Docker Spaces on CPU Basic (only Static is free), so the agent runs on **GitHub Actions** instead, which is free for public repos:
+- `debug` workflow: runs chosen or all questions, does **not** submit, uploads the run log (answers + traces) as an artifact.
+- `submit` workflow: full run, then POST /submit with your HF username and `agent_code` = this public GitHub repo URL.
+- You trigger both from your phone: GitHub → Actions → Run workflow.
+- The certificate app (agents-course/Unit4-Final-Certificate) only checks the score row for your HF username in `agents-course/unit4-students-scores` (≥30). It doesn't check that the code link is a Space. You claim the certificate on that page after logging in with HF.
+
 Guards: `max_steps` on every agent, a final-answer check (non-empty, short, no explanations), timeouts and clear error strings in every tool (errors are observations), spend limits set in the Anthropic console and Google Cloud billing.
 
 ## Secrets (never in code or chat)
-- HF Space secrets: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`
-- GitHub repo secret: `HF_TOKEN` (write), used by the sync action to push to the Space
-- The repo is public (the Space has to be public anyway), so `.env` stays git-ignored.
+- GitHub repo → Settings → Secrets and variables → Actions: `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`
+- Variable (not secret): `HF_USERNAME`
+- The repo is public (the course asks for a public code link), so `.env` stays git-ignored.
 
 ## Phases
-0. **Setup**: duplicate Final_Assignment_Template as your Space (or a new Gradio Space), get API keys, add the secrets, GitHub → Space sync action.
-1. **Skeleton**: app.py with the API flow + manager agent + search tools; a smoke run on 3 questions.
+0. **Setup**: get API keys and add them as GitHub Actions secrets; set HF_USERNAME.
+1. **Skeleton**: run.py with the API flow, the two workflows + manager agent + search tools; a smoke run on 3 questions.
 2. **Files**: Excel/CSV, PDF, text/code, zip readers.
 3. **Multimodal**: image, audio, YouTube.
 4. **First full run**: score + failure log. Categories: missing tool, wrong tool use, retrieval miss, reasoning error, formatting/exact-match, timeout/limit.
