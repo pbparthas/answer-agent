@@ -86,3 +86,11 @@ def test_agent_loop_with_fake_model(monkeypatch):
     out = manager.solve("What is six times seven?")
     assert out["answer"] == "42"
     assert out["state"] == "success"
+
+
+def test_lenient_parser_accepts_invoke_markup():
+    from agent.manager import _parse_code_blobs_lenient
+
+    text = 'Thought: run it\n<invoke name="python_interpreter">\n<parameter name="code">x = 1\nprint(x)</parameter>\n</invoke>'
+    assert _parse_code_blobs_lenient(text, ("<code>", "</code>")) == "x = 1\nprint(x)"
+    assert _parse_code_blobs_lenient("<code>\ny = 2\n</code>", ("<code>", "</code>")).strip() == "y = 2"

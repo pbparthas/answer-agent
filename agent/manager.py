@@ -2,12 +2,38 @@
 
 from smolagents import CodeAgent, LiteLLMModel, ToolCallingAgent, WikipediaSearchTool
 
+import html
+import re
+
+import smolagents.agents as _sa_agents
+from smolagents.utils import parse_code_blobs as _parse_code_blobs
+
 from agent import config
 from agent.answer import answer_is_well_formed, clean_answer
 from agent.prompts import MANAGER_INSTRUCTIONS, RESEARCHER_DESCRIPTION, RESEARCHER_INSTRUCTIONS
 from agent.tools.files import excel_cell_details, inspect_file
 from agent.tools.media import analyze_video, describe_image, transcribe_audio, youtube_transcript
 from agent.tools.search import USER_AGENT, visit_webpage, web_search
+
+_INVOKE_CODE = re.compile(r'<parameter name="code">(.*?)(?:</parameter>|$)', re.DOTALL)
+
+
+def _parse_code_blobs_lenient(text: str, code_block_tags):
+    """Also accept code the model wrapped in tool-call markup instead of <code> tags.
+
+    Sonnet sometimes writes `<invoke name="python_interpreter"><parameter name="code">...` and the step
+    is wasted on a parsing error. The code itself is fine, so pull it out and run it.
+    """
+    try:
+        return _parse_code_blobs(text, code_block_tags)
+    except ValueError:
+        found = _INVOKE_CODE.findall(text)
+        if found:
+            return "\n\n".join(html.unescape(c).strip() for c in found)
+        raise
+
+
+_sa_agents.parse_code_blobs = _parse_code_blobs_lenient
 
 AUTHORIZED_IMPORTS = [
     "pandas", "numpy", "openpyxl", "json", "csv", "io", "os", "pathlib", "zipfile",
