@@ -144,6 +144,11 @@ def main() -> None:
             record.update({"answer": "", "state": "error", "error": f"{type(exc).__name__}: {exc}",
                            "traceback": traceback.format_exc()[-3000:]})
             print(f"  !! {record['error']}\n{record['traceback']}", flush=True)
+            if "usage limit" in str(exc).lower() or "credit balance" in str(exc).lower():
+                log["aborted"] = "API spend limit reached"
+                print("  !! API spend limit reached: stopping the run", flush=True)
+                log["results"].append(record)
+                break
         print(f"  -> answer: {record.get('answer')!r} ({record.get('state')}, {record.get('steps')} steps)", flush=True)
         log["results"].append(record)
         answers.append({"task_id": task["task_id"], "submitted_answer": record.get("answer", "")})
@@ -158,6 +163,12 @@ def main() -> None:
         lines.append(f"| {i} | {r['task_id'][:8]} | {'yes' if r.get('file') else ''} | {r.get('steps', '')} | {r.get('state')} | {ans} |")
     lines += ["", f"Manager-reported tokens: {in_tok} in / {out_tok} out (researcher calls are not all counted here)."]
 
+    errors = [r["task_id"] for r in log["results"] if r.get("state") == "error"]
+    if args.submit and (errors or log.get("aborted") or len(log["results"]) < len(questions)):
+        lines += ["", f"## Not submitted", f"{len(errors)} question(s) errored or the run stopped early "
+                  f"({log.get('aborted', 'errors')}). Fix that and run again; nothing was sent for scoring."]
+        write_summary(lines)
+        sys.exit(1)
     if args.submit:
         result = submit(answers)
         log["submission"] = result
